@@ -1,0 +1,33 @@
+# ── Jarvis runtime dependencies (Python 3.11+; tested on 3.14, Windows 10/11 x64) ──
+# UI shell (native Edge WebView2)
+pywebview>=5.3
+pystray>=0.19.5
+Pillow>=10.3
+
+# Screen awareness
+mss>=9.0
+
+# PC control
+pyautogui>=0.9.54
+pywinauto>=0.6.8
+pywin32>=306
+psutil>=5.9
+keyboard>=0.13.5
+pyperclip>=1.8.2
+send2trash>=1.8.3
+
+# AI backends (Ollama + OpenAI-compatible cloud APIs) & config
+requests>=2.31
+tomli-w>=1.0
+platformdirs>=4.2
+keyring>=25.0
+
+# Voice: English / Tamil / Tanglish
+numpy>=1.26
+sounddevice>=0.4.6
+faster-whisper>=1.0.3
+edge-tts>=6.1.12
+pyttsx3>=2.90
+
+# ── Build only ──
+pyinstaller>=6.6

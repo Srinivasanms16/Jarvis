@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Jarvis Orb</title>
+<style>
+:root { --hud: #00e5ff; --hud-rgb: 0,229,255; --font: 'Segoe UI', 'Nirmala UI', sans-serif; }
+body.st-listening { --hud: #00ffa3; --hud-rgb: 0,255,163; }
+body.st-thinking  { --hud: #ffb300; --hud-rgb: 255,179,0; }
+body.st-acting    { --hud: #b47cff; --hud-rgb: 180,124,255; }
+body.st-approval  { --hud: #ff4d6a; --hud-rgb: 255,77,106; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #02060d; user-select: none; font-family: var(--font); }
+.orb { position: relative; width: 180px; height: 180px; margin: 6px auto 0; cursor: grab; }
+.orb:active { cursor: grabbing; }
+.halo { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(2,6,13,.92) 32%, rgba(2,6,13,.6) 58%, transparent 71%); }
+body.in-conv .halo { box-shadow: 0 0 26px rgba(0,255,163,.45); }
+canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+svg { overflow: visible; pointer-events: none; }
+.s { fill: none; stroke: var(--hud); transition: stroke .4s; }
+.ring { transform-origin: 0 0; }
+.r1 { animation: spin 30s linear infinite; } .r2 { animation: spin 12s linear infinite reverse; } .r3 { animation: spin 7s linear infinite; }
+body.st-thinking .r2, body.st-acting .r2 { animation-duration: 2s; } body.st-thinking .r3 { animation-duration: 1.2s; }
+.glow { transform-origin: 0 0; animation: breathe 3.2s ease-in-out infinite; }
+body.st-listening .glow, body.speaking .glow { animation-duration: .7s; }
+.ball { fill: rgba(var(--hud-rgb), .1); stroke: var(--hud); stroke-width: 3; filter: drop-shadow(0 0 10px var(--hud)); }
+.t1 { fill: #fff; font: 700 21px 'Bahnschrift', var(--font); letter-spacing: 4px; text-anchor: middle; }
+.t2 { fill: #fff; font: 700 13px 'Cascadia Mono', Consolas, monospace; letter-spacing: 2px; text-anchor: middle; stroke: rgba(0,20,30,.7); stroke-width: 3px; paint-order: stroke; }
+.cap { position: absolute; left: 14px; right: 14px; bottom: 6px; height: 32px; padding: 0 8px; box-sizing: border-box; text-align: center; font-size: 11px; line-height: 16px;
+  color: #eafcff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cap:empty::before { content: 'Click to talk'; color: rgba(var(--hud-rgb), .55); line-height: 32px; }
+.btns { position: absolute; top: 34px; right: 34px; display: flex; gap: 4px; opacity: 0; transition: opacity .2s; z-index: 2; }
+body:hover .btns { opacity: 1; }
+.btns button { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(var(--hud-rgb), .5); background: rgba(2,10,20,.9); color: #cdeffd; font-size: 11px; cursor: pointer; padding: 0; }
+.btns button:hover { background: rgba(var(--hud-rgb), .3); color: #fff; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breathe { 0%,100% { transform: scale(.9); opacity: .75; } 50% { transform: scale(1.1); opacity: 1; } }
+</style>
+</head>
+<body class="st-idle">
+<div class="btns"><button id="open" title="Open Jarvis">⤢</button><button id="hide" title="Hide orb (re-enable from the tray)">✕</button></div>
+<div class="orb" id="orb" title="Click: talk · Double-click: open Jarvis · Drag: move">
+  <div class="halo"></div>
+  <canvas id="bars"></canvas>
+  <svg viewBox="-100 -100 200 200">
+    <defs><radialGradient id="g"><stop offset="0%" style="stop-color:#fff"/><stop offset="40%" style="stop-color:var(--hud);stop-opacity:.9"/><stop offset="100%" style="stop-color:var(--hud);stop-opacity:0"/></radialGradient></defs>
+    <g class="ring r1"><circle r="96" class="s" stroke-width="1" opacity=".5" stroke-dasharray="2 7"/></g>
+    <g class="ring r2"><circle r="70" class="s" stroke-width="5" opacity=".8" stroke-dasharray="70 40"/></g>
+    <g class="ring r3"><circle r="58" class="s" stroke-width="6" opacity=".45" stroke-dasharray="10 4"/></g>
+    <circle r="46" fill="url(#g)" class="glow"/>
+    <circle r="34" class="ball"/>
+    <text y="-1" class="t1">J</text>
+    <text y="62" class="t2" id="st">ONLINE</text>
+  </svg>
+</div>
+<div class="cap" id="cap"></div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const api = () => window.pywebview.api;
+const S = { state: 'idle', listening: false, speaking: false, conv: false, level: 0, ttsLevel: 0 };
+const LABEL = { idle: 'ONLINE', thinking: 'THINKING', acting: 'ACTING', approval: 'APPROVE?' };
+
+function render() {
+  const st = S.listening ? 'listening' : S.state;
+  document.body.className = `st-${st}${S.speaking ? ' speaking' : ''}${S.conv ? ' in-conv' : ''}`;
+  $('st').textContent = S.listening ? 'LISTENING' : S.speaking ? 'SPEAKING' : LABEL[S.state] || 'ONLINE';
+  if (S.listening) $('cap').textContent = 'Listening…';
+  else if (S.state === 'thinking' || S.state === 'acting') $('cap').textContent = 'Working on it…';
+  else if (S.state === 'approval') $('cap').textContent = 'Approval needed — open Jarvis';
+  else if (!S.speaking && !S.conv) $('cap').textContent = '';
+}
+
+window.J = {
+  recvMany(list) { for (const m of list) this.on(m.event, m.data); render(); },
+  on(ev, d) {
+    if (ev === 'state') S.state = d.state;
+    else if (ev === 'listening') S.listening = d.on;
+    else if (ev === 'speaking') S.speaking = d.on;
+    else if (ev === 'vad') S.conv = d.on;
+    else if (ev === 'mic_level') S.level = d.level;
+    else if (ev === 'tts_level') S.ttsLevel = d.level;
+    else if (ev === 'reply') $('cap').textContent = d.text;
+    else if (ev === 'transcript' && d.text) $('cap').textContent = `“${d.text}”`;
+  },
+};
+
+// Click = talk (toggle conversation), double-click = open the HUD. pywebview easy-drag moves the window on drag.
+let clickTimer = null, downAt = null;
+$('orb').addEventListener('mousedown', (e) => { downAt = [e.screenX, e.screenY]; });
+$('orb').addEventListener('mouseup', (e) => {
+  if (!downAt || Math.hypot(e.screenX - downAt[0], e.screenY - downAt[1]) > 4) { downAt = null; return; }
+  downAt = null;
+  if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; api().open_main(); }
+  else clickTimer = setTimeout(() => { clickTimer = null; api().toggle_talk(); }, 260);
+});
+$('open').onclick = () => api().open_main();
+$('hide').onclick = () => api().hide_orb();
+
+// Radial level bars.
+const smooth = new Float32Array(64);
+function draw(ts) {
+  const t = ts / 1000, c = $('bars'), d = devicePixelRatio || 1, w = c.clientWidth;
+  if (c.width !== w * d) { c.width = c.height = w * d; }
+  const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, w);
+  const rgb = getComputedStyle(document.body).getPropertyValue('--hud-rgb').trim();
+  for (let i = 0; i < 64; i++) {
+    let v = .05 + .04 * Math.sin(t * 1.5 + i * .4);
+    if (S.listening) v = Math.min(1, S.level * (.5 + .5 * Math.abs(Math.sin(i * 1.7 + t * 9))) + .05);
+    else if (S.speaking) v = Math.min(1, S.ttsLevel * (.55 + .45 * Math.abs(Math.sin(i * 1.3 + t * 7))) + .08);
+    else if (S.state === 'thinking' || S.state === 'acting') v = .12 + .5 * Math.max(0, Math.sin(t * 5 - i * .3));
+    smooth[i] += (v - smooth[i]) * .25;
+    const a = (i / 64) * Math.PI * 2 - Math.PI / 2, r0 = w * .4, l = 2 + smooth[i] * w * .09;
+    x.strokeStyle = `rgba(${rgb},${.35 + smooth[i] * .65})`; x.lineWidth = 2; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(w / 2 + Math.cos(a) * r0, w / 2 + Math.sin(a) * r0); x.lineTo(w / 2 + Math.cos(a) * (r0 + l), w / 2 + Math.sin(a) * (r0 + l)); x.stroke();
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+window.addEventListener('pywebviewready', async () => { const s = await api().ready(); S.conv = s.vad; render(); });
+</script>
+</body>
+</html>

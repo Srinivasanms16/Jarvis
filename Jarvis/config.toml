@@ -1,0 +1,115 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  J.A.R.V.I.S — default configuration
+#  First run copies this to %LOCALAPPDATA%\Jarvis\config.toml (your editable copy;
+#  new keys from updates are merged in automatically).
+#  API keys are NOT stored here: set them in Settings (saved to Windows Credential
+#  Manager) or via environment variables (GEMINI_API_KEY, OPENAI_API_KEY, XAI_API_KEY …).
+# ─────────────────────────────────────────────────────────────────────────────
+
+[app]
+config_version = 2
+user_name = ""
+close_to_tray = true              # ✕ hides to the system tray instead of quitting
+start_hidden = false
+show_orb = true                   # floating always-on-top mini reactor: drag anywhere, click = talk, double-click = open
+
+[hotkeys]
+talk_toggle = "ctrl+shift+space"  # PRESS ONCE → hands-free conversation; press again (or say "stop listening") to end
+push_to_talk = ""                 # optional HOLD-to-talk combo (e.g. "ctrl+alt+space"); "" = off
+toggle_window = "ctrl+alt+j"      # show / hide Jarvis
+emergency_stop = "ctrl+alt+x"     # always active
+esc_stops_automation = true       # Esc aborts while Jarvis is acting (Esc behaves normally otherwise)
+
+[brain]
+mode = "local"                    # local (Ollama) | turbo (cloud API) — also switchable in the HUD
+max_steps = 15                    # max tool calls per request
+tool_mode = "auto"                # auto (native tool-calling, falls back to JSON) | native | json
+history_turns = 6                 # previous turns kept as context
+temperature = 0.2
+request_timeout = 90
+
+[local]                           # Ollama
+host = "http://localhost:11434"
+model = "qwen3-vl:2b-instruct"    # instruct = no hidden "thinking" → ~3x faster. qwen3-vl:4b-instruct grounds clicks better (more RAM)
+keep_alive = "10m"                # keep the model warm in RAM
+num_ctx = 4096
+max_tokens = 400                  # cap reply length (speed)
+compact_tools = true              # send small models only the most-used tools (halves prompt time on CPU)
+auto_pull = true                  # download the model automatically if it's missing
+think = false                     # disable "thinking" on hybrid qwen3 models
+
+[turbo]                           # Cloud API (OpenAI-compatible)
+provider = "gemini"               # gemini | openai | xai | anthropic | groq | openrouter | deepseek | mistral | custom
+base_url = ""                     # only needed for "custom"
+
+[turbo.models]                    # remembered model per provider ("" = default)
+gemini = "gemini-2.5-flash"
+openai = "gpt-4.1-mini"
+xai = "grok-4-fast"
+anthropic = "claude-sonnet-4-5"
+groq = "meta-llama/llama-4-scout-17b-16e-instruct"
+openrouter = "google/gemini-2.5-flash"
+deepseek = "deepseek-chat"
+mistral = "mistral-medium-latest"
+custom = ""
+
+[vision]
+max_width = 1280                  # screenshots are downscaled before going to the model
+jpeg_quality = 75
+thumbnail_width = 300
+keep_thumbnails = 10
+active_mode = false               # low-FPS background capture into the action log
+active_fps = 0.5
+idle_pause_seconds = 45           # active capture pauses after this long without activity
+
+[voice]
+# Speech-to-text — faster-whisper multilingual, auto-detects English / Tamil / Tanglish
+stt_enabled = true
+whisper_model = "large-v3-turbo"  # large-v3-turbo (best for Indian-English/Tamil accents, ~1.6 GB) | small | base | tiny
+whisper_compute_type = "int8"
+whisper_beam_size = 5
+# One short, natural Tanglish example teaches Whisper to write "pannu / enna" instead of English look-alikes.
+# Don't make it long or a list of commands — that makes Whisper "hear" commands you didn't say.
+initial_prompt = "Hey Jarvis, Chrome open pannu. Inniki schedule enna? Volume kammi pannu."
+min_confidence = 0.45             # below this Jarvis asks you to repeat instead of acting on a guess
+stt_language = "auto"             # auto (English or Tamil, never other languages) | en (Tanglish → Latin letters) | ta (Tamil script)
+# Your own words (names, apps, contacts, places) — biases Whisper towards them so they're recognised with your accent.
+custom_words = ["Jarvis", "Chrome", "YouTube", "WhatsApp", "Outlook", "Teams", "Downloads", "Tanglish"]
+input_device = ""                 # microphone name ("" = Windows default)
+continuous_vad = false            # start in hands-free conversation mode
+conversation_idle_seconds = 60    # conversation ends after this much silence (0 = never)
+silence_seconds = 0.9
+max_record_seconds = 20
+
+# Text-to-speech — edge-tts neural voices, switched by script; pyttsx3 offline fallback
+tts_enabled = true
+tts_engine = "edge"               # edge | pyttsx3
+english_voice = "en-IN-PrabhatNeural"   # or en-IN-NeerjaNeural
+tamil_voice = "ta-IN-ValluvarNeural"    # or ta-IN-PallaviNeural
+tts_rate = "+5%"
+pyttsx3_rate = 185
+
+# Personal pronunciation fixes: "what Whisper heard" = "what you meant". Add your own in Settings → Voice,
+# or click ✎ on any transcript in the HUD. Applied before Jarvis acts.
+[voice.corrections]
+"crome" = "chrome"
+"croom" = "chrome"
+"note pad" = "notepad"
+"you tube" = "youtube"
+"jar wish" = "jarvis"
+"panu" = "pannu"
+
+[safety]
+approval_timeout_seconds = 90
+pause_on_mouse_move = true        # moving the mouse during automation aborts instantly
+mouse_move_threshold_px = 25
+high_risk_keywords = [
+  "send", "buy", "purchase", "pay", "payment", "checkout", "place order", "order now", "delete", "remove",
+  "transfer", "submit", "book now", "subscribe", "post", "publish", "reply all", "anuppu", "அனுப்பு", "வாங்கு",
+]
+messaging_windows = [
+  "Teams", "Outlook", "Mail", "Gmail", "WhatsApp", "Slack", "Discord", "Telegram", "Messenger", "Signal", "Skype",
+]
+blocked_shell_patterns = [
+  'format\s+[a-z]:', 'diskpart', 'bcdedit', 'cipher\s+/w', 'rm\s+-rf\s+/', 'vssadmin\s+delete', 'reg\s+delete\s+HKLM',
+]
